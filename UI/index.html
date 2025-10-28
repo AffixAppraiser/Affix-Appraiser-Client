@@ -1,0 +1,2552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PoE Item Analysis</title>
+    <style>
+        html, body {
+            height: 100%;
+        }
+        /* Base styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1E1E1E;
+            color: #E0E0E0;
+        }
+
+        /* Layout */
+        .app-container {
+            display: flex;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* File selection container and refresh button */
+        .file-selection-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Affix Table Styles */
+        .affix-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+            .affix-table thead {
+                background-color: #1A1A1A;
+            }
+
+            .affix-table th {
+                padding: 8px;
+                text-align: left;
+                color: #C6A66C;
+                font-weight: 600;
+                border-bottom: 1px solid #3D3D3D;
+            }
+
+            .affix-table tbody tr {
+                border-bottom: 1px solid #333333;
+            }
+
+                .affix-table tbody tr.affix-main-row:has(+ tr.affix-tier-row:last-child) {
+                    border-bottom: none !important;
+                }
+
+                .affix-table tbody tr:last-child,
+                .affix-table tbody tr:last-child > td {
+                    border-bottom: none !important;
+                }
+
+            .affix-table .affix-main-row {
+                cursor: pointer;
+                transition: background-color 0.2s;
+            }
+
+                .affix-table .affix-main-row:hover {
+                    background-color: #333333;
+                }
+
+                .affix-table .affix-main-row td {
+                    padding: 8px;
+                    color: #E0E0E0;
+                }
+
+            .affix-table .affix-tier-row {
+                display: none;
+                background-color: #1A1A1A;
+            }
+
+                .affix-table .affix-tier-row.expanded {
+                    display: table-row;
+                }
+
+                .affix-table .affix-tier-row td {
+                    padding: 6px 0px 6px 6px;
+                    color: #9D9D9D;
+                    font-size: 0.85rem;
+                }
+
+            .affix-table .tier-tag {
+                display: inline-block;
+                padding: 2px 6px;
+                background-color: #333333;
+                border-radius: 3px;
+                color: #C6A66C;
+                font-size: 0.8rem;
+                margin-right: 4px;
+            }
+
+        .expand-icon {
+            display: inline-block;
+            transition: transform 0.2s;
+            color: #C6A66C;
+        }
+
+            .expand-icon.expanded {
+                transform: rotate(90deg);
+            }
+
+        .affix-highlight {
+/*            background-color: #4a4a4a !important;*/
+            border-left: 2px solid #C6A66C;
+            font-weight: 600;
+        }
+
+        /* iLvl-gated tiers (show as grayed out when item iLvl is too low) */
+        .tier-ilvl-locked {
+            background-color: #1E1E1E !important;
+            opacity: 0.55;
+        }
+
+        .header-top-row {
+            display: flex;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .header-buttons {
+            display: flex;
+            gap: 4px;
+            margin-left: 8px;
+        }
+
+        .header-bottom-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+
+        .file-dropdown {
+            flex-grow: 1;
+            width: 100%;
+            padding: 8px 10px;
+            font-size: 0.9rem;
+            border: 1px solid #3D3D3D;
+            border-radius: 4px;
+            background-color: #252525;
+            color: #E0E0E0;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .refresh-button {
+            background: #252525;
+            border: 1px solid #3D3D3D;
+            border-radius: 4px;
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: #C6A66C;
+            transition: background-color 0.2s;
+        }
+
+            .refresh-button:hover {
+                background-color: #333333;
+            }
+            
+            .refresh-button.active {
+                background-color: #C6A66C;
+                color: #1E1E1E;
+            }
+
+        /* Detail view specific styles */
+        .details-name-primary {
+            font-weight: 600;
+            font-size: 1.5rem;
+            color: #C6A66C;
+        }
+
+            .file-dropdown:hover {
+                border-color: #C6A66C;
+            }
+
+            .file-dropdown:focus {
+                outline: none;
+                border-color: #C6A66C;
+                box-shadow: 0 0 0 2px rgba(198, 166, 108, 0.2);
+            }
+
+        .sidebar-header {
+            display: flex;
+            flex-direction: column;
+            padding: 0 3px 0 3px;
+            margin-bottom: 16px;
+        }
+
+        .item-count {
+            font-size: 1.2rem;
+            color: #C6A66C;
+            font-weight: 600;
+        }
+
+        .details-name-secondary {
+            font-size: 1.2rem;
+            color: #9D9D9D;
+            margin-top: 4px;
+        }
+
+        .item-name-primary {
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: #E0E0E0;
+        }
+
+        .item-name-secondary {
+            font-size: 0.9rem;
+            color: #9D9D9D;
+            margin-top: 4px;
+        }
+
+        /* Left sidebar */
+        .sidebar {
+            width: 280px;
+            padding: 20px;
+            overflow-y: auto;
+            background: #252525;
+            border-right: 1px solid #333333;
+        }
+
+        .items-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .sidebar-title {
+            color: #C6A66C;
+            margin: 0;
+            padding: 0;
+            font-size: 1.2rem;
+        }
+
+        .item-card {
+            padding-top: 16px;
+            padding-left: 16px;
+            padding-right: 16px;
+            border-radius: 6px;
+            border: 1px solid #3D3D3D;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            min-height: 140px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            background: #1A1A1A;
+        }
+
+            .item-card:hover {
+                background-color: #252525;
+                box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+                border-color: #C6A66C;
+            }
+
+            .item-card.selected {
+                background-color: #252525;
+                border-color: #C6A66C;
+                box-shadow: 0 2px 5px rgba(198, 166, 108, 0.3);
+            }
+
+        .item-card-header {
+            font-weight: 600;
+            margin-bottom: 12px;
+            padding: 0 4px;
+        }
+
+        .item-affixes-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-top: 4px;
+            padding-left: 4px;
+
+        }
+
+        .item-card-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            margin-top: auto;
+            padding-left: 4px;
+            margin-bottom: 16px;
+        }
+
+        /* Main content */
+        .main-content {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            background: #1E1E1E;
+        }
+
+        /* Item details header */
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .item-header-left {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 80px;
+        }
+
+        .item-header-name {
+            margin-bottom: 12px;
+        }
+
+        .item-header-details {
+            font-size: 1.1rem;
+            color: #9D9D9D;
+        }
+
+        .item-header-right {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+/*            border:1px solid black;*/
+        }
+
+        .item-quality {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+/*            border: 1px solid black;*/
+            width: 100%;
+        }
+
+        .item-affixes-rank {
+            font-size: 1.1rem;
+            margin-top: 8px;
+/*            border: 1px solid black;*/
+        }
+
+        .item-class, .item-rarity {
+            margin-bottom: 4px;
+            font-size: 1.1rem;
+        }
+
+        /* Item details sections */
+        .section {
+            position: relative;
+            margin-bottom: 24px;
+        }
+
+        .toggle-prefix-container {
+            position: absolute;
+            bottom: -20px;
+            right: 8px;
+            z-index: 10;
+        }
+
+        .section.has-toggle-button {
+            margin-bottom: 40px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #C6A66C;
+            margin-left:2px;
+        }
+
+        .section-content {
+            background: #252525;
+            padding: 16px 16px 10px 16px;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            border: 1px solid #333333;
+        }
+
+        /* Item properties */
+        .property-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .property {
+            display: flex;
+            align-items: center;
+        }
+
+        .property-label {
+            font-weight: 500;
+            margin-right: 8px;
+        }
+
+        /* Affix styles */
+        .affix-item {
+            margin-bottom: 12px;
+        }
+
+            .affix-item:last-child {
+                margin-bottom: 0;
+            }
+
+        .affix-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .affix-title {
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+        }
+
+        .affix-rank {
+            color: #9D9D9D;
+            display: flex;
+            flex-direction: column;
+/*                        border: 1px solid black;*/
+            width: 115px;
+            align-items: flex-start;
+            color: #C6A66C;
+        }
+
+        .affix-single-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+        }
+
+        .affix-tier {
+            flex: 0 0 60px;
+            font-weight: 500;
+            color: #C6A66C;
+        }
+
+        .affix-name {
+            margin-left: 20px;
+        }
+
+        .affix-value-group {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            flex: 1;
+            padding-left: 0;
+        }
+
+        .input-alignment {
+            display: flex;
+            align-items: center;
+            margin-left: 0;
+        }
+
+        .hybrid-container {
+            margin-bottom: 12px;
+        }
+
+        .hybrid-layout {
+            display: flex;
+            align-items: center;
+        }
+
+        .hybrid-left {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            width: 50px;
+        }
+
+        .hybrid-middle {
+            flex: 1;
+            padding-left: 0;
+            margin-left:10px;
+        }
+
+        .hybrid-right {
+/*            width: 90px;*/
+            text-align: right;
+        }
+
+        .hybrid-stat-line {
+            display: flex;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+            .hybrid-stat-line:last-child {
+                margin-bottom: 0;
+            }
+
+        .affix-value-line {
+            display: flex;
+            border: solid 1px;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .hybrid-line {
+            margin-left: 0; /* Remove previous margin, now controlled by input-alignment */
+        }
+
+        .hybrid-values .affix-value-line {
+            margin-left: 40px;
+        }
+
+        .range-display {
+            margin: 0 4px;
+            font-size: 0.9rem;
+            color: #C6A66C;
+        }
+
+        .value-input {
+            width: 40px;
+            height: 24px;
+            padding: 2px 4px;
+            text-align: center;
+            border: 1px solid #3D3D3D;
+            border-radius: 3px;
+            background: #1A1A1A;
+            color: #E0E0E0;
+        }
+
+        .stat-name {
+            margin-left: 4px;
+        }
+
+        .affix-separator {
+            border: 0;
+            height: 1px;
+            background-color: #333333;
+            margin: 12px 0;
+        }
+
+        /* Alternative button styling */
+        .alternative-button {
+            display: flex;
+            align-items: center;
+            background-color: #f0f5ff;
+            border: 1px solid #d0e0ff;
+            border-radius: 4px;
+            padding: 6px 12px;
+            cursor: pointer;
+            color: #4080ff;
+            margin-top: 12px;
+            transition: background-color 0.2s;
+        }
+
+            .alternative-button:hover {
+                background-color: #e0ecff;
+            }
+
+        .alternative-text {
+            flex-grow: 1;
+        }
+
+        .alternative-icon {
+            font-size: 12px;
+            margin-left: 8px;
+        }
+
+        .section-header-right {
+            display: flex;
+/*            align-items: center;*/
+/*            gap: 10px;*/
+/*            border: 1px solid black;*/
+            width:357px;
+        }
+
+
+        .icon-button {
+            background: #252525;
+            border: 1px solid #3D3D3D;
+            cursor: pointer;
+            font-size: 18px;
+            color: #C6A66C;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+
+            .icon-button:hover {
+                background-color: #333333;
+            }
+
+        .alt-prefix-options {
+            margin-top: 12px;
+            padding: 12px;
+            background-color: #1A1A1A;
+            border-radius: 4px;
+            border: 1px solid #3D3D3D;
+        }
+
+        .alt-prefix-option {
+            padding: 8px;
+            margin-bottom: 4px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+            .alt-prefix-option:hover {
+                background-color: #252525;
+            }
+
+            .alt-prefix-option.selected {
+                background-color: #333333;
+                font-weight: 500;
+                border-left: 2px solid #C6A66C;
+            }
+
+        /* Loading state */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            font-size: 1.2rem;
+            color: #9D9D9D;
+        }
+
+        /* Status bar */
+        .status-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 8px 16px;
+            background-color: #1A1A1A;
+            border-top: 1px solid #333333;
+            font-size: 0.9rem;
+            color: #9D9D9D;
+        }
+
+        /* Utility classes for colors based on rarity */
+        .rarity-common {
+            color: #9D9D9D;
+        }
+
+        .rarity-uncommon {
+            color: #1EFF00;
+        }
+
+        .rarity-rare {
+            color: #0070DD;
+        }
+
+        .rarity-epic {
+            color: #A335EE;
+        }
+
+        .rarity-legendary {
+            color: #FF8000;
+        }
+
+        .rarity-mythical {
+            color: #FFD700;
+        }
+
+        .alt-prefix-header {
+            font-weight: 500;
+            margin-bottom: 6px;
+            color: #C6A66C;
+        }
+
+        .alt-prefix-details {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .alt-prefix-item {
+            font-size: 0.9rem;
+            padding-left: 8px;
+            display: flex;
+        }
+
+        .alt-prefix-tier {
+            flex: 0 0 72px;
+            font-weight: 500;
+            color: #C6A66C;
+        }
+
+        .alt-prefix-name {
+            flex: 1;
+        }
+        /* Rarity tier-specific colors */
+        .rarity-sss {
+            color: #FFD700; /* Gold */
+        }
+
+        .rarity-ss {
+            color: #E5C100; /* Dark gold */
+        }
+
+        .rarity-s {
+            color: #FFA500; /* Orange */
+        }
+
+        .rarity-a {
+            color: #FF4500; /* Red-orange */
+        }
+
+        .rarity-b {
+            color: #A335EE; /* Purple */
+        }
+
+        .rarity-c {
+            color: #0070DD; /* Blue */
+        }
+
+        .rarity-d {
+            color: #1EFF00; /* Green */
+        }
+
+        .rarity-e {
+            color: #FFD966; /* White */
+        }
+
+        .rarity-f {
+            color: #9D9D9D; /* Gray */
+        }
+
+        .rarity-ff {
+            color: #666666; /* Dark gray */
+        }
+
+        .rarity-fff {
+            color: #fa8181; /* Dark reddish */
+        }
+
+        .affix-chance {
+            font-size: 0.7rem; /* Reduced by 30% from 0.8rem */
+            color: #777;
+            margin-top: 2px;
+            border: 1px solid black;
+        }
+
+        /* Custom scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1A1A1A;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #3D3D3D;
+            border-radius: 4px;
+            border: 1px solid #333333;
+        }
+
+            ::-webkit-scrollbar-thumb:hover {
+                background: #C6A66C;
+            }
+
+        ::-webkit-scrollbar-corner {
+            background: #1A1A1A;
+        }
+
+        /* Firefox scrollbar */
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #3D3D3D #1A1A1A;
+        }
+
+        /* Message overlay styles */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+        }
+
+            .overlay.visible {
+                opacity: 1;
+                visibility: visible;
+            }
+
+        .message-box {
+            background: #252525;
+            border: 1px solid #3D3D3D;
+            border-radius: 8px;
+            padding: 25px;
+            width: 400px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            color: #E0E0E0;
+        }
+
+        .message-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .icon-info {
+            color: #4080FF;
+        }
+
+        .icon-success {
+            color: #4CAF50;
+        }
+
+        .icon-error {
+            color: #D03438;
+        }
+
+        .icon-loading {
+            color: #C6A66C;
+        }
+
+        .message-text {
+            margin: 15px 0;
+            line-height: 1.5;
+        }
+
+        .message-progress {
+            height: 8px;
+            margin: 20px 0;
+            background-color: #1A1A1A;
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+            .message-progress::after {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: -50%;
+                width: 50%;
+                height: 100%;
+                background-color: #C6A66C;
+                animation: progress-animation 1.5s infinite linear;
+            }
+
+        @keyframes progress-animation {
+            0% {
+                left: -50%;
+            }
+
+            100% {
+                left: 100%;
+            }
+        }
+
+        .message-button {
+            background-color: #C6A66C;
+            color: #E0E0E0;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+            .message-button:hover {
+                background-color: #b08f56;
+            }
+
+        .affix-chance {
+            font-size: 0.8rem;
+            color: #9D9D9D;
+            margin-top: 2px;
+            text-align: center;
+        }
+
+
+        /* Custom dropdown */
+        .custom-dropdown {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+        }
+
+        .dropdown-selected {
+            width: 100%;
+            padding: 8px 10px;
+            font-size: 0.9rem;
+            border: 1px solid #3D3D3D;
+            border-radius: 4px;
+            background-color: #252525;
+            color: #E0E0E0;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+            .dropdown-selected::after {
+                content: "▼";
+                font-size: 0.8rem;
+                margin-left: 8px;
+            }
+
+            .dropdown-selected:hover {
+                border-color: #C6A66C;
+            }
+
+        .dropdown-options {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            width: 100%;
+            max-height: 300px;
+            overflow-y: auto;
+            background-color: #252525;
+            border: 1px solid #3D3D3D;
+            border-radius: 4px;
+            margin-top: 4px;
+            z-index: 100;
+            display: none;
+        }
+
+            .dropdown-options.show {
+                display: block;
+            }
+
+        .dropdown-option {
+            padding: 8px 10px;
+            cursor: pointer;
+        }
+
+            .dropdown-option:hover {
+                background-color: #333333;
+            }
+
+            .dropdown-option.selected {
+                background-color: #3D3D3D;
+                color: #C6A66C;
+            }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Left sidebar with item cards -->
+        <div class="sidebar">
+
+            <!-- Replace the existing sidebar-header div with this one -->
+            <div class="sidebar-header">
+                <!-- First row: dropdown and buttons -->
+                <div class="header-top-row">
+                    <div class="custom-dropdown">
+                        <div class="dropdown-selected" id="selected-file">Select a date...</div>
+                        <div class="dropdown-options" id="file-options">
+                            <!-- Options will be populated by JavaScript -->
+                        </div>
+                    </div>
+                    <div class="header-buttons">
+                        <button id="accumulation-toggle" class="refresh-button" title="Toggle accumulation mode">Σ</button>
+                        <button id="refresh-file-btn" class="refresh-button" title="Refresh current file data">↻</button>
+                        <button id="settings-button" class="refresh-button" title="Open Settings">⚙</button>
+                    </div>
+                </div>
+                <!-- Second row: Items title and count -->
+                <div class="header-bottom-row">
+                    <h2 class="sidebar-title">Items</h2>
+                    <span id="item-count" class="item-count">0</span>
+                </div>
+            </div>
+
+            <div id="items-list" class="items-list">
+                <div class="loading">No items...</div>
+            </div>
+
+        </div>
+
+        <!-- Right panel with item details -->
+        <div class="main-content" id="item-details">
+            <div class="loading">Select an item to view details</div>
+        </div>
+    </div>
+
+
+    <script>
+        // Global state
+        let itemsData = [];
+        let selectedItem = null;
+        let selectedPrefixMapIndex = 0;
+        let expandedPrefixMap = false;
+        let editableValues = {};
+        let accumulationMode = true; // NEW: Toggle for accumulation mode
+        window.currentAffixData = window.currentAffixData ?? null;
+        let currentItemType = null;
+
+        // File selection state
+        let availableFiles = [];
+        let currentFile = "";
+
+        // Function to reload data from current file
+        function reloadCurrentFile() {
+            console.log("Reloading current file:", currentFile);
+            if (currentFile) {
+                window.chrome.webview.postMessage("LoadFile:" + currentFile);
+                document.getElementById('status-bar').textContent = `Reloading data from ${currentFile}...`;
+            }
+        }
+
+        // Set up the refresh button handler
+        function setupRefreshButton() {
+            const refreshButton = document.getElementById('refresh-file-btn');
+            if (refreshButton) {
+                console.log("Setting up refresh button handler");
+                refreshButton.addEventListener('click', function () {
+                    reloadCurrentFile();
+                });
+            }
+        }
+
+        // Add this method to your JavaScript
+        function loadAvailableFiles() {
+            console.log("Requesting available files from C#");
+            window.chrome.webview.postMessage("GetAvailableFiles");
+        }
+
+        // Handle file selection
+        function handleFileSelection(filename) {
+            if (filename && filename !== currentFile) {
+                currentFile = filename;
+                window.chrome.webview.postMessage("LoadFile:" + filename);
+                document.getElementById('status-bar').textContent = `Loading data from ${filename}...`;
+            }
+        }
+
+        function initializeFileSelector() {
+            const selectedFileElement = document.getElementById('selected-file');
+            const optionsContainer = document.getElementById('file-options');
+
+            console.log("Initializing file selector with files:", availableFiles);
+
+            // Clear existing options
+            optionsContainer.innerHTML = '';
+
+            // Add options for each available file
+            availableFiles.forEach(file => {
+                const option = document.createElement('div');
+                option.className = 'dropdown-option';
+
+                // Format date display
+                const dateParts = file.split('.')[0].split('-');
+                if (dateParts.length === 3) {
+                    const day = dateParts[0];
+                    const month = dateParts[1];
+                    const year = dateParts[2];
+                    option.textContent = `${day}/${month}/${year}`;
+                } else {
+                    option.textContent = file;
+                }
+
+                option.dataset.value = file;
+                optionsContainer.appendChild(option);
+            });
+
+            // Set up the selected file if one exists
+            if (currentFile && availableFiles.includes(currentFile)) {
+                const options = optionsContainer.querySelectorAll('.dropdown-option');
+                options.forEach(opt => {
+                    if (opt.dataset.value === currentFile) {
+                        opt.classList.add('selected');
+                        selectedFileElement.textContent = opt.textContent;
+                    }
+                });
+            } else if (availableFiles.length > 0) {
+                currentFile = availableFiles[0];
+                const firstOption = optionsContainer.querySelector('.dropdown-option');
+                if (firstOption) {
+                    firstOption.classList.add('selected');
+                    selectedFileElement.textContent = firstOption.textContent;
+                }
+            }
+
+            // DIRECT APPROACH: Add click handlers to each option
+            const options = optionsContainer.querySelectorAll('.dropdown-option');
+            options.forEach(option => {
+                option.addEventListener('click', function () {
+                    // 1. Update the current file and UI
+                    currentFile = this.dataset.value;
+                    selectedFileElement.textContent = this.textContent;
+
+                    // 2. Update selection styling
+                    options.forEach(opt => opt.classList.remove('selected'));
+                    this.classList.add('selected');
+
+                    // 3. Load the file
+                    window.chrome.webview.postMessage("LoadFile:" + currentFile);
+                    document.getElementById('status-bar').textContent = `Loading data from ${currentFile}...`;
+
+                    // 4. DIRECTLY HIDE the dropdown using style property
+                    optionsContainer.style.display = 'none';
+
+                    // 5. After a brief delay, reset to use the CSS classes
+                    setTimeout(() => {
+                        optionsContainer.style.display = '';
+                        optionsContainer.classList.remove('show');
+                    }, 100);
+                });
+            });
+
+            // Toggle dropdown when clicking the selected element
+            selectedFileElement.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (optionsContainer.classList.contains('show')) {
+                    optionsContainer.classList.remove('show');
+                } else {
+                    optionsContainer.classList.add('show');
+                    // Ensure dropdown is visible with direct style as backup
+                    optionsContainer.style.display = 'block';
+                }
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', function () {
+                optionsContainer.classList.remove('show');
+                optionsContainer.style.display = '';
+            });
+        }
+
+        // Initialize on load
+        //document.addEventListener('DOMContentLoaded', () => {
+        //    // Request data from backend
+        //    fetchItemAnalysisData();
+        //});
+
+        // Fetch data from the backend
+        //function fetchItemAnalysisData() {
+        //    window.chrome.webview.postMessage("FetchApiData");
+        //    document.getElementById('status-bar').textContent = "Fetching item data...";
+        //}
+
+        // Update the WebView message handler with extra logging
+        window.chrome.webview.addEventListener("message", event => {
+            try {
+                console.log("Message received from C#:", event.data);
+
+                // Check if it's a special command
+                if (event.data === "RefreshData") {
+                    // Instead of making a new request, just ask for the last response
+                    window.chrome.webview.postMessage("GetLastResponse");
+                    document.getElementById('status-bar').textContent = "Refreshing data...";
+                    return;
+                }
+
+                // Try to parse as JSON
+                let parsedData;
+                try {
+                    parsedData = JSON.parse(event.data);
+                    console.log("Parsed JSON data:", parsedData);
+                } catch (e) {
+                    console.log("Not valid JSON, treating as string message");
+                }
+
+                // Handle file list
+                if (parsedData && parsedData.type === 'availableFiles') {
+                    console.log("Received files list:", parsedData.files);
+                    availableFiles = parsedData.files || [];
+                    currentFile = parsedData.currentFile || "";
+                    console.log("Setting available files:", availableFiles);
+                    console.log("Current file:", currentFile);
+                    initializeFileSelector();
+
+                    // If a current file is specified, load it
+                    if (currentFile) {
+                        handleFileSelection(currentFile);
+                    }
+                    return;
+                }
+                else if (parsedData && parsedData.type === 'affixData') {
+                    try {
+
+
+                        console.log("*** Recieve affixData command");
+
+                        const itemClass = parsedData.itemClass || "";
+                        const raw = parsedData.data; // JSON string from C#
+                        const dataObj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+
+
+                        console.log("dataObj = ", dataObj);
+
+                        // Try to derive type from the currently selected item analysis (if available).
+                        // If not available, fall back to the first types[] entry or top-level blocks.
+                        const derivedItemType =
+                            (selectedItem && (
+                                selectedItem.attribute ||
+                                selectedItem.itemType ||
+                                selectedItem.type ||
+                                selectedItem.itemAttribute ||
+                                selectedItem.attr
+                            )) || null;
+
+                        let prefixes = {};
+                        let suffixes = {};
+
+                        if (derivedItemType && Array.isArray(dataObj.types)) {
+                            const match = dataObj.types.find(t => t && t.attribute === derivedItemType);
+                            if (match) {
+                                prefixes = match.prefixes || {};
+                                suffixes = match.suffixes || {};
+                            }
+                        }
+
+                        // Fallbacks: single-set files or no type match
+                        if (!Object.keys(prefixes).length && !Object.keys(suffixes).length) {
+                            if (dataObj.prefixes || dataObj.suffixes) {
+                                prefixes = dataObj.prefixes || {};
+                                suffixes = dataObj.suffixes || {};
+                            } else if (Array.isArray(dataObj.types) && dataObj.types.length > 0) {
+                                const t0 = dataObj.types[0];
+                                prefixes = (t0 && t0.prefixes) || {};
+                                suffixes = (t0 && t0.suffixes) || {};
+                            }
+                        }
+
+                        currentAffixData = { itemClass, itemType: derivedItemType, prefixes, suffixes };
+                        renderPossibleAffixTables(prefixes, suffixes);
+                    } catch (err) {
+                        console.error("Failed to process affixData:", err);
+                    }
+                }
+
+
+
+                // Check if it's a status message
+                if (parsedData && parsedData.status) {
+                    document.getElementById('status-bar').textContent = parsedData.status;
+                }
+                // Check if it's an error message
+                else if (parsedData && parsedData.error) {
+                    document.getElementById('status-bar').textContent = "Error: " + parsedData.error;
+                }
+                // Regular response data
+                else if (parsedData) {
+                    // Process the item analysis data
+                    if (parsedData.itemAnalysisList) {
+                        processItemData(parsedData.itemAnalysisList);
+                        document.getElementById('status-bar').textContent = "Data loaded successfully";
+                    } else {
+                        document.getElementById('status-bar').textContent = "No item data found in the response";
+                    }
+                } else {
+                    // Regular message (not JSON)
+                    document.getElementById('status-bar').textContent = "Message from C#: " + event.data;
+                }
+            } catch (e) {
+                console.error("Error handling message:", e);
+                document.getElementById('status-bar').textContent = "Error handling message: " + e.message;
+            }
+        });
+
+        // Add this to your existing JavaScript in index.html
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set up settings button click handler
+            const settingsButton = document.getElementById('settings-button');
+            if (settingsButton) {
+                settingsButton.addEventListener('click', () => {
+                    // Send message to C# code to open settings
+                    window.chrome.webview.postMessage("OpenSettings");
+                });
+            }
+        });
+
+        // Process and display the item data
+        function processItemData(itemsList) {
+            // Calculate ranks for each item in the list
+            const processedItems = itemsList.map(item => {
+                // Calculate suffix rank
+                const suffixValues = Object.values(item.suffixExplainerMap || {});
+                const suffixRank = suffixValues.length > 0
+                    ? suffixValues.reduce((sum, suffix) => sum + suffix.suffixRank, 0) / suffixValues.length
+                    : 0;
+
+                // Find best prefix map based on OCR match values
+                const bestPrefixMapIndex = findBestPrefixMapIndex(item.listOfPrefixExplainerMaps);
+
+                // Calculate prefix rank based on best prefix map
+                const prefixMap = item.listOfPrefixExplainerMaps?.[bestPrefixMapIndex] || {};
+                const prefixValues = Object.values(prefixMap);
+                const prefixRank = prefixValues.length > 0
+                    ? prefixValues.reduce((sum, prefix) => sum + prefix.prefixRank, 0) / prefixValues.length
+                    : 0;
+
+                // Calculate affixes rank (average of prefix and suffix ranks)
+                const affixesRank = (prefixRank + suffixRank) / 2;
+
+                // Determine quality based on affixes rank
+                const affixesQuality = getQualityFromRank(affixesRank);
+                return {
+                    ...item,
+                    suffixRank,
+                    prefixRank,
+                    affixesRank,
+                    affixesQuality,
+                    bestPrefixMapIndex
+                };
+            });
+
+            // Either append or replace based on accumulation mode
+            if (accumulationMode) {
+                // Create a Set of existing item names for duplicate checking
+                const existingNames = new Set(itemsData.map(item => item.itemName));
+
+                // Only add items that don't already exist
+                const newItems = processedItems.filter(item => !existingNames.has(item.itemName));
+
+                // Append only new items to existing list
+                itemsData = [...itemsData, ...newItems];
+            } else {
+                // Replace entire list (current behavior)
+                itemsData = processedItems;
+            }
+
+            // Sort by affixes rank (highest to lowest)
+            itemsData.sort((a, b) => b.affixesRank - a.affixesRank);
+
+            // Render the item list
+            renderItemsList();
+
+            // Select the most recently added item
+            if (processedItems.length > 0) {
+                selectItem(processedItems[processedItems.length - 1]);
+            }
+        }
+
+        // Render the list of items in the sidebar
+        function renderItemsList() {
+
+            const itemsListElement = document.getElementById('items-list');
+            const itemCountElement = document.getElementById('item-count');
+
+            // Update item count
+            itemCountElement.textContent = itemsData.length;
+
+            if (itemsData.length === 0) {
+                itemsListElement.innerHTML = '<div>No items found</div>';
+                return;
+            }
+
+            itemsListElement.innerHTML = '';
+
+            itemsData.forEach(item => {
+                const itemCard = document.createElement('div');
+                itemCard.className = `item-card ${selectedItem?.itemName === item.itemName ? 'selected' : ''}`;
+                itemCard.onclick = () => selectItem(item);
+
+                const qualityClass = getRarityClass(item.affixesQuality);
+                const nameParts = item.itemName.split(',');
+                const firstName = nameParts[0];
+                const secondName = nameParts.length > 1 ? nameParts[1].trim() : '';
+
+                itemCard.innerHTML = `
+                        <div class="item-card-header">
+                            <div class="item-name-primary">${firstName}</div>
+                            <div class="item-name-secondary">${secondName}</div>
+                        </div>
+                        <div class="item-affixes-info">
+                            <span>P ${Object.keys(item.listOfPrefixExplainerMaps?.[item.bestPrefixMapIndex] || 0).length} &nbsp; S ${Object.keys(item.suffixExplainerMap || 0).length}</span>
+                            <span style="color: ${getRarityTierColor(item.rarityTier)}">${item.rarityTier || "N/A"}</span>
+                        </div>
+                        <div class="item-card-stats">
+                            <span style="color: ${item.itemRarity === 'Rare' ? '#fee055' : item.itemRarity === 'Magic' ? '#5a6fbc' : '#E0E0E0'}">${item.itemClass}${item.itemLevel ? ` (${item.itemLevel})` : ''}</span>
+                            <span class="${qualityClass}">${formatRank(item.affixesRank)}</span>
+                        </div>
+                    `;
+
+                itemsListElement.appendChild(itemCard);
+            });
+        }
+
+        // Render the selected item details
+        function renderItemDetails() {
+            const detailsElement = document.getElementById('item-details');
+
+            if (!selectedItem) {
+                detailsElement.innerHTML = '<div class="loading">Select an item to view details</div>';
+                return;
+            }
+
+            // Main content
+            detailsElement.innerHTML = `
+                    <!-- Item Header -->
+                    <div class="item-header">
+                        <div class="item-header-left">
+                            <div class="item-header-name">
+                                ${selectedItem.itemName.split(',').map((part, index) =>
+                `<div class="${index === 0 ? 'details-name-primary' : 'details-name-secondary'}">${part.trim()}</div>`
+            ).join('')}
+                            </div>
+                            <div class="item-header-details">
+                                <div class="item-class">${selectedItem.itemClass || 'Unknown'}${selectedItem.itemLevel ? ` (iLvl ${selectedItem.itemLevel})` : ''}</div>
+                                <div class="item-rarity">${selectedItem.itemRarity || 'Unknown'}</div>
+                            </div>
+                        </div>
+                        <div class="item-header-right">
+                            <div class="item-quality ${getRarityClass(selectedItem.affixesQuality)}">${selectedItem.affixesQuality?.label}</div>
+                            <div class="item-affixes-rank">Affixes Quality: <span class="${getRarityClass(selectedItem.affixesQuality)}">${formatRank(selectedItem.affixesRank)}</span></div>
+                            <div class="item-affixes-rank">Affixes Rarity: <span style="color: ${getRarityTierColor(selectedItem.rarityTier)}">${selectedItem.rarityTier || "N/A"}</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Prefixes Section -->
+                    <div class="section ${selectedItem.listOfPrefixExplainerMaps?.length > 1 ? 'has-toggle-button' : ''}">
+                            <div class="section-header">
+                                <div class="section-title">Prefixes</div>
+                                <div class="section-header-right">
+                                    <div style="margin-right: 30px;">Rarity range: <${selectedItem.minPrefixChance?.toFixed(1) || '?'}%...${selectedItem.maxPrefixChance?.toFixed(1) || '?'}%></div>
+                                    <div style="padding-right: 5px;">Quality: ${formatRank(selectedItem.prefixRank)}</div>
+                                </div>
+                            </div>
+                        <div class="section-content" id="prefixes-content">
+                            ${renderPrefixesContent()}
+                        </div>
+                        ${selectedItem.listOfPrefixExplainerMaps?.length > 1 ?
+                    `<div class="toggle-prefix-container">
+                                <button id="toggle-prefix-map" class="icon-button">
+                                    <span class="icon-button-text">${expandedPrefixMap ? '▲' : '▼'}</span>
+                                </button>
+                            </div>` : ''}
+                            ${expandedPrefixMap && selectedItem.listOfPrefixExplainerMaps?.length > 1 ?
+                    `<div class="alt-prefix-options">
+                                                    ${selectedItem.listOfPrefixExplainerMaps
+                        .map((map, index) => {
+                            const ocrTotal = Object.values(map).reduce(
+                                (sum, prefix) => sum + (prefix.ocrMatchValue || 0), 0);
+                            return { map, index, ocrTotal };
+                        })
+                        .sort((a, b) => b.ocrTotal - a.ocrTotal)
+                        .map(({ map, index, ocrTotal }, sortedIndex) => {
+                            return `<div class="alt-prefix-option ${selectedPrefixMapIndex === index ? 'selected' : ''}"
+                                                  data-index="${index}">
+                                                <div class="alt-prefix-header" style="display: flex; justify-content: space-between;">
+                                                    <span>Option ${sortedIndex + 1}</span>
+                                                    <span>OCR Score: ${ocrTotal}</span>
+                                                </div>
+                                                <div class="alt-prefix-details">
+                                                    ${Object.entries(map).map(([name, prefix]) =>
+                                `<div class="alt-prefix-item">
+                                                            <span class="alt-prefix-tier">${prefix.tierLevel}/${prefix.totalAmountOfPossibleTierForThiPrefix} (${prefix.totalAmountOfTierForThiPrefix})</span>
+                                                            <span class="alt-prefix-name">${prefix.prefixName}</span>
+                                                        </div>`
+                            ).join('')}
+                                                </div>
+                                            </div>`;
+                        }).join('')}
+                                </div>` : ''}
+                    </div>
+
+                    <!-- Suffixes Section -->
+                    <div class="section">
+                        <div class="section-header">
+                            <div class="section-title">Suffixes</div>
+                            <div class="section-header-right">
+                                <div style="margin-right: 30px;">Rarity range: <${selectedItem.minSuffixChance?.toFixed(1) || '?'}%...${selectedItem.maxSuffixChance?.toFixed(1) || '?'}%></div>
+                                <div style="padding-right: 5px;">Quality: ${formatRank(selectedItem.suffixRank)}</div>
+                            </div>
+                        </div>
+                        <div class="section-content" id="suffixes-content">
+                            ${renderSuffixesContent()}
+                        </div>
+                    </div>
+
+                    <!-- Possible Prefixes Section -->
+                    <div class="section">
+                        <div class="section-header">
+                            <div class="section-title">All Prefixes</div>
+                        </div>
+                        <div class="section-content">
+                            <table class="affix-table">
+                                <thead>
+                                    <tr>
+                                      <th style="width: 50%; border-top-left-radius: 5px;">Name</th>
+                                      <th style="width: 10%; text-align:center;">Tiers</th>
+                                      <th style="width: 10%; text-align:center;">iLvl</th>
+                                      <th style="width: 15%; text-align:center;">Weight</th>
+                                      <th style="width: 15%; text-align:center; border-top-right-radius: 5px;">Prefix %</th>
+
+                                    </tr>
+                                </thead>
+                                <tbody id="possible-prefixes-tbody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Possible Suffixes Section -->
+                    <div class="section">
+                        <div class="section-header">
+                            <div class="section-title">All Suffixes</div>
+                        </div>
+                        <div class="section-content">
+                            <table class="affix-table">
+                                <thead>
+                                    <tr>
+                                      <th style="width: 50%; border-top-left-radius: 5px;">Name</th>
+                                      <th style="width: 10%; text-align:center;">Tiers</th>
+                                      <th style="width: 10%; text-align:center;">iLvl</th>
+                                      <th style="width: 15%; text-align:center;">Weight</th>
+                                      <th style="width: 15%; text-align:center; border-top-right-radius: 5px;">Suffix %</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="possible-suffixes-tbody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    `;
+
+            // Add event listeners for any interactive elements
+            setupEventListeners();
+
+            console.log("*** Rendering")
+
+            if (window.currentAffixData?.prefixes && window.currentAffixData?.suffixes) {
+                console.log("*** renderPossibleAffixTables")
+                renderPossibleAffixTables(window.currentAffixData.prefixes, window.currentAffixData.suffixes);
+            } else {
+                console.log("*** no currentAffixData")
+            }
+            
+        }
+
+        function renderPrefixesContent() {
+            const prefixMap = selectedItem.listOfPrefixExplainerMaps?.[selectedPrefixMapIndex];
+
+            if (!prefixMap || Object.keys(prefixMap).length === 0) {
+                return '<div>No prefix data available</div>';
+            }
+
+            let content = '';
+
+            // Add each prefix
+            Object.entries(prefixMap).forEach(([name, prefix], index, array) => {
+                // Create unique IDs for value inputs
+                const prefixIdBase = `prefix-${name.replace(/\s+/g, '-')}`;
+
+                if (prefix.hybrid) {
+                    // Format hybrid prefixes with each stat on its own line, but tier and rank aligned with middle
+                    const totalStats = prefix.tierRange.length;
+                    const middleIndex = Math.floor(totalStats / 2); // Get middle index (0-based)
+
+                    content += `
+                        <div class="affix-item hybrid-container">
+                            <div class="hybrid-layout">
+                                <div class="hybrid-left">
+                                    <div class="affix-tier">${prefix.tierLevel}/${prefix.totalAmountOfPossibleTierForThiPrefix} (${prefix.totalAmountOfTierForThiPrefix})</div>
+                                </div>
+                                <div class="hybrid-middle">`;
+
+                    // Add each component on its own line
+                    prefix.tierRange.forEach((range, i) => {
+                        const inputId = `${prefixIdBase}-${i}`;
+                        const valueKey = `prefix-${selectedItem.itemName}-${name}-${i}`;
+                        const displayValue = editableValues[valueKey] !== undefined
+                            ? editableValues[valueKey]
+                            : prefix.valuesRolled[i];
+
+                        // Split the prefix name to get component names
+                        const parts = prefix.prefixName.split(', ');
+                        const componentName = parts[i] || `Component ${i + 1}`;
+
+                        content += `
+                                                <div class="hybrid-stat-line">
+                                                    <input type="text" id="${inputId}" class="value-input" value="${displayValue}"
+                                                        data-type="prefix" data-name="${name}" data-index="${i}" data-key="${valueKey}">
+                                                    <span class="range-display">(${range[0]}-${range[1]})</span>
+                                                    <span class="stat-name">${componentName}</span>
+                                                </div>`;
+                    });
+
+                    content += `
+                                </div>
+                                <div class="hybrid-right">
+                                <div class="affix-rank" >
+                                    <div>Rarity: ${prefix.prefixChance?.toFixed(1) || '?'}%</div>
+                                    <div>Quality: ${formatRank(prefix.prefixRank)}</div>
+                                </div>
+                                </div>
+                            </div>
+                        </div>`;
+                } else if (prefix.hasSubRange) {
+                    // Format non-hybrid prefix with subranges on a single line
+                    const inputId1 = `${prefixIdBase}-0`;
+                    const valueKey1 = `prefix-${selectedItem.itemName}-${name}-0`;
+                    const displayValue1 = editableValues[valueKey1] !== undefined
+                        ? editableValues[valueKey1]
+                        : prefix.valuesRolled[0];
+
+                    const inputId2 = `${prefixIdBase}-1`;
+                    const valueKey2 = `prefix-${selectedItem.itemName}-${name}-1`;
+                    const displayValue2 = editableValues[valueKey2] !== undefined
+                        ? editableValues[valueKey2]
+                        : prefix.valuesRolled[1];
+
+                    content += `
+                            <div class="affix-item">
+                                <div class="affix-single-line">
+                                    <div class="affix-tier">${prefix.tierLevel}/${prefix.totalAmountOfPossibleTierForThiPrefix} (${prefix.totalAmountOfTierForThiPrefix})</div>
+                                    <div class="affix-value-group">
+                                        <div class="input-alignment">
+                                            <input type="text" id="${inputId1}" class="value-input" value="${displayValue1}"
+                                                data-type="prefix" data-name="${name}" data-index="0" data-key="${valueKey1}">
+                                            <span class="range-display">(${prefix.tierRange[0][0]}-${prefix.tierRange[0][1]})</span>
+
+                                            <input type="text" id="${inputId2}" class="value-input" value="${displayValue2}"
+                                                data-type="prefix" data-name="${name}" data-index="1" data-key="${valueKey2}">
+                                            <span class="range-display">(${prefix.tierRange[1][0]}-${prefix.tierRange[1][1]})</span>
+                                            <span class="stat-name">${prefix.prefixName}</span>
+                                        </div>
+                                    </div>
+                                    <div class="affix-rank">
+                                        <div>Rarity: ${prefix.prefixChance?.toFixed(1) || '?'}%</div>
+                                        <div>Quality: ${formatRank(prefix.prefixRank)}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                } else {
+                    // Format simple prefix on a single line
+                    const inputId = `${prefixIdBase}-0`;
+                    const valueKey = `prefix-${selectedItem.itemName}-${name}-0`;
+                    const displayValue = editableValues[valueKey] !== undefined
+                        ? editableValues[valueKey]
+                        : prefix.valuesRolled[0];
+
+                    content += `
+                            <div class="affix-item">
+                                <div class="affix-single-line">
+                                    <div class="affix-tier">${prefix.tierLevel}/${prefix.totalAmountOfPossibleTierForThiPrefix} (${prefix.totalAmountOfTierForThiPrefix})</div>
+                                    <div class="affix-value-group">
+                                        <div class="input-alignment">
+                                            <input type="text" id="${inputId}" class="value-input" value="${displayValue}"
+                                                data-type="prefix" data-name="${name}" data-index="0" data-key="${valueKey}">
+                                            <span class="range-display">(${prefix.tierRange[0][0]}-${prefix.tierRange[0][1]})</span>
+                                            <span class="stat-name">${prefix.prefixName}</span>
+                                        </div>
+                                    </div>
+                                     <div class="affix-rank">
+                                    <div>Rarity: ${prefix.prefixChance?.toFixed(1) || '?'}%</div>
+                                    <div>Quality: ${formatRank(prefix.prefixRank)}</div>
+                                </div>
+                                </div>
+                            </div>
+                        `;
+                }
+
+                // Only add separator if not the last item
+                if (index < array.length - 1) {
+                    content += '<hr class="affix-separator">';
+                }
+            });
+
+            return content;
+        }
+
+        function renderSuffixesContent() {
+            const suffixMap = selectedItem.suffixExplainerMap;
+
+            if (!suffixMap || Object.keys(suffixMap).length === 0) {
+                return '<div>No suffix data available</div>';
+            }
+
+            let content = '';
+
+            // Add each suffix
+            Object.entries(suffixMap).forEach(([name, suffix], index, array) => {
+                // Create unique IDs for value inputs
+                const suffixIdBase = `suffix-${name.replace(/\s+/g, '-')}`;
+
+                if (suffix.hybrid) {
+                    // Handle hybrid suffixes similar to hybrid prefixes
+                    const totalStats = suffix.tierRange.length;
+                    const middleIndex = Math.floor(totalStats / 2);
+
+                    content += `
+                <div class="affix-item hybrid-container">
+                    <div class="hybrid-layout">
+                        <div class="hybrid-left">
+                            <div class="affix-tier">${suffix.tierLevel}/${suffix.totalAmountOfPossibleTiersForThiSuffix} (${suffix.totalAmountOfTierForThiSuffix})</div>
+                        </div>
+                        <div class="hybrid-middle">`;
+
+                    // Add each component on its own line
+                    suffix.tierRange.forEach((range, i) => {
+                        const inputId = `${suffixIdBase}-${i}`;
+                        const valueKey = `suffix-${selectedItem.itemName}-${name}-${i}`;
+
+                        // Handle both array and single value formats from backend
+                        let displayValue;
+                        if (editableValues[valueKey] !== undefined) {
+                            displayValue = editableValues[valueKey];
+                        } else if (Array.isArray(suffix.valuesRolled)) {
+                            displayValue = suffix.valuesRolled[i];
+                        } else {
+                            // Fallback for when backend sends single value for first component only
+                            displayValue = i === 0 ? suffix.valuesRolled : range[0];
+                        }
+
+                        // Split the suffix name to get component names
+                        const parts = suffix.suffixName.split(', ');
+                        const componentName = parts[i] || `Component ${i + 1}`;
+
+                        content += `
+                            <div class="hybrid-stat-line">
+                                <input type="text" id="${inputId}" class="value-input" value="${displayValue}"
+                                    data-type="suffix" data-name="${name}" data-index="${i}" data-key="${valueKey}">
+                                <span class="range-display">(${range[0]}-${range[1]})</span>
+                                <span class="stat-name">${componentName}</span>
+                            </div>`;
+                    });
+
+                    content += `
+                        </div>
+                        <div class="hybrid-right">
+                            <div class="affix-rank">
+                                <div>Rarity: ${suffix.suffixChance?.toFixed(1) || '?'}%</div>
+                                <div>Quality: ${formatRank(suffix.suffixRank)}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+                } else {
+                    // Handle simple suffixes
+                    const inputId = `${suffixIdBase}-0`;
+                    const valueKey = `suffix-${selectedItem.itemName}-${name}-0`;
+                    const displayValue = editableValues[valueKey] !== undefined
+                        ? editableValues[valueKey]
+                        : suffix.valuesRolled;
+
+                    content += `
+                    <div class="affix-item">
+                        <div class="affix-single-line">
+                            <div class="affix-tier">${suffix.tierLevel}/${suffix.totalAmountOfPossibleTiersForThiSuffix} (${suffix.totalAmountOfTierForThiSuffix})</div>
+                            <div class="affix-value-group">
+                                <div class="input-alignment">
+                                    <input type="text" id="${inputId}" class="value-input" value="${displayValue}"
+                                        data-type="suffix" data-name="${name}" data-index="0" data-key="${valueKey}">
+                                    <span class="range-display">${formatTierRange(suffix.tierRange)}</span>
+                                    <span class="stat-name">${suffix.suffixName}</span>
+                                </div>
+                            </div>
+                            <div class="affix-rank">
+                                <div>Rarity: ${suffix.suffixChance?.toFixed(1) || '?'}%</div>
+                                <div>Quality: ${formatRank(suffix.suffixRank)}</div>
+                            </div>
+                        </div>
+                    </div>`;
+                }
+
+                // Only add separator if not the last item
+                if (index < array.length - 1) {
+                    content += '<hr class="affix-separator">';
+                }
+            });
+
+            return content;
+        }
+
+        // Set up event listeners for interactive elements
+        function setupEventListeners() {
+            // Toggle alternative prefix combinations
+            const toggleButton = document.getElementById('toggle-prefix-map');
+            if (toggleButton) {
+                toggleButton.addEventListener('click', () => {
+                    expandedPrefixMap = !expandedPrefixMap;
+                    renderItemDetails(); // Re-render the entire details panel
+                });
+            }
+
+            // Alternative prefix option selection
+            const prefixOptions = document.querySelectorAll('.alt-prefix-option');
+            prefixOptions.forEach(option => {
+                option.addEventListener('click', () => {
+                    const newPrefixMapIndex = parseInt(option.dataset.index);
+
+                    // Only update if selecting a different map
+                    if (selectedPrefixMapIndex !== newPrefixMapIndex) {
+                        selectedPrefixMapIndex = newPrefixMapIndex;
+
+                        // Create a deep copy of the selected item
+                        const updatedItem = JSON.parse(JSON.stringify(selectedItem));
+
+                        // Recalculate prefix rank with the newly selected prefix map
+                        const prefixMap = updatedItem.listOfPrefixExplainerMaps[selectedPrefixMapIndex];
+                        if (prefixMap) {
+                            const prefixValues = Object.values(prefixMap);
+                            updatedItem.prefixRank = prefixValues.length > 0
+                                ? prefixValues.reduce((sum, prefix) => sum + prefix.prefixRank, 0) / prefixValues.length
+                                : 0;
+
+                            // Recalculate overall affixes rank
+                            updatedItem.affixesRank = (updatedItem.prefixRank + updatedItem.suffixRank) / 2;
+                            updatedItem.affixesQuality = getQualityFromRank(updatedItem.affixesRank);
+
+                            // Update the selected item
+                            selectedItem = updatedItem;
+
+                            // Update the item in the items data array
+                            const itemIndex = itemsData.findIndex(item => item.itemName === updatedItem.itemName);
+                            if (itemIndex !== -1) {
+                                itemsData[itemIndex] = updatedItem;
+                            }
+
+                            // Resort items
+                            itemsData.sort((a, b) => b.affixesRank - a.affixesRank);
+                        }
+                    }
+
+                    expandedPrefixMap = false;
+                    renderItemsList();
+                    renderItemDetails();
+                });
+            });
+
+            // Value input handling
+            const valueInputs = document.querySelectorAll('.value-input');
+            valueInputs.forEach(input => {
+                // Update on every keystroke
+                input.addEventListener('input', (e) => {
+                    const { type, name, index, key } = e.target.dataset;
+                    const value = parseFloat(e.target.value);
+
+                    // Store the temporary value for display
+                    editableValues[e.target.dataset.key] = e.target.value;
+
+                    // Only update if it's a valid number
+                    if (!isNaN(value)) {
+                        // Check if value is within valid range before updating
+                        if (isValueInRange(type, name, parseInt(index), value)) {
+                            updateValue(type, parseInt(index), name, value);
+                        }
+                    }
+                });
+
+                // Clean up on blur
+                input.addEventListener('blur', (e) => {
+                    const { type, name, index } = e.target.dataset;
+                    const value = parseFloat(e.target.value);
+
+                    // If invalid, reset to the original value
+                    if (isNaN(value) || !isValueInRange(type, name, parseInt(index), value)) {
+                        renderItemDetails();
+                    }
+
+                    // Clean up temporary editable value
+                    delete editableValues[e.target.dataset.key];
+                });
+
+                // Handle Enter key
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.target.blur(); // Trigger blur event
+                    }
+                });
+            });
+        }
+
+        // Check if a value is within the allowed range
+        function isValueInRange(type, name, index, value) {
+            if (type === 'suffix') {
+                const suffix = selectedItem.suffixExplainerMap[name];
+                if (!suffix) return false;
+
+                if (suffix.hasSubRange || suffix.hybrid) {
+                    const range = suffix.tierRange[index];
+                    if (Array.isArray(range) && range.length === 2) {
+                        return value >= range[0] && value <= range[1];
+                    }
+                } else {
+                    // Non-hybrid suffix - tierRange is List<List<Double>>
+                    const range = suffix.tierRange[0]; // Get first range
+                    if (Array.isArray(range)) {
+                        if (range.length === 1) {
+                            return value === range[0]; // Exact match required
+                        } else if (range.length === 2) {
+                            return value >= range[0] && value <= range[1];
+                        }
+                    }
+                }
+            } else if (type === 'prefix') {
+                const prefixMap = selectedItem.listOfPrefixExplainerMaps[selectedPrefixMapIndex];
+                if (!prefixMap || !prefixMap[name]) return false;
+
+                const prefix = prefixMap[name];
+                if (prefix.hasSubRange || prefix.hybrid) {
+                    const range = prefix.tierRange[index];
+                    if (Array.isArray(range) && range.length === 2) {
+                        return value >= range[0] && value <= range[1];
+                    }
+                } else {
+                    const range = prefix.tierRange[0];
+                    if (Array.isArray(range) && range.length === 2) {
+                        return value >= range[0] && value <= range[1];
+                    }
+                }
+            }
+            return false;
+        }
+
+        function selectItem(item) {
+            selectedItem = item;
+            selectedPrefixMapIndex = item.bestPrefixMapIndex || 0;
+            expandedPrefixMap = false;
+
+            // Update UI
+            renderItemsList();
+            renderItemDetails();
+
+            // Request affix JSON for this item's class
+            if (window.chrome?.webview && selectedItem?.itemClass) {
+                window.chrome.webview.postMessage("loadAffixData:" + selectedItem?.itemClass);
+            }
+        }
+
+        // Update a value and recalculate ranks
+        function updateValue(type, index, name, value) {
+            // Create a deep copy of the selected item
+            const updatedItem = JSON.parse(JSON.stringify(selectedItem));
+
+            if (type === 'suffix') {
+                // Update suffix value
+                if (updatedItem.suffixExplainerMap[name].hybrid) {
+                    // For hybrid suffixes, maintain array structure
+                    if (!Array.isArray(updatedItem.suffixExplainerMap[name].valuesRolled)) {
+                        // Initialize as array if backend sent single value
+                        const tierCount = updatedItem.suffixExplainerMap[name].tierRange.length;
+                        updatedItem.suffixExplainerMap[name].valuesRolled = new Array(tierCount).fill(0);
+                    }
+                    updatedItem.suffixExplainerMap[name].valuesRolled[index] = value;
+                } else {
+                    updatedItem.suffixExplainerMap[name].valuesRolled = value;
+                }
+
+                // Calculate new rank for this suffix
+                recalculateSuffixRank(updatedItem.suffixExplainerMap[name]);
+                // Recalculate overall suffix rank
+                const suffixValues = Object.values(updatedItem.suffixExplainerMap);
+                updatedItem.suffixRank = suffixValues.reduce((sum, suffix) => sum + suffix.suffixRank, 0) / suffixValues.length;
+            } else if (type === 'prefix') {
+                // Get current prefix map
+                const prefixMap = updatedItem.listOfPrefixExplainerMaps[selectedPrefixMapIndex];
+                if (!prefixMap[name]) return;
+
+                // Update prefix value
+                if (prefixMap[name].hasSubRange || prefixMap[name].hybrid) {
+                    prefixMap[name].valuesRolled[index] = value;
+                } else {
+                    prefixMap[name].valuesRolled[0] = value;
+                }
+
+                // Recalculate rank for this prefix
+                recalculatePrefixRank(prefixMap[name]);
+
+                // Recalculate overall prefix rank
+                const prefixValues = Object.values(prefixMap);
+                updatedItem.prefixRank = prefixValues.reduce((sum, prefix) => sum + prefix.prefixRank, 0) / prefixValues.length;
+            }
+
+            // Recalculate affixes rank and quality
+            updatedItem.affixesRank = (updatedItem.prefixRank + updatedItem.suffixRank) / 2;
+            updatedItem.affixesQuality = getQualityFromRank(updatedItem.affixesRank);
+
+            // Update the item in the items data array
+            const itemIndex = itemsData.findIndex(item => item.itemName === updatedItem.itemName);
+            if (itemIndex !== -1) {
+                itemsData[itemIndex] = updatedItem;
+            }
+
+            // Resort items
+            itemsData.sort((a, b) => b.affixesRank - a.affixesRank);
+
+            // Update the selected item
+            selectedItem = updatedItem;
+
+            // Update UI
+            renderItemsList();
+            renderItemDetails();
+        }
+
+        // Recalculate suffix rank based on the formula
+        function recalculateSuffixRank(suffix) {
+            const { tierLevel, totalAmountOfTierForThiSuffix, tierRange, valuesRolled, totalAmountOfPossibleTiersForThiSuffix, hybrid } = suffix;
+            const stepValue = 100.0 / totalAmountOfPossibleTiersForThiSuffix;
+            const tierContribution = (tierLevel - 1) * stepValue;
+
+            let rangePercentage = 0;
+
+            if (hybrid) {
+                // Handle hybrid suffixes like hybrid prefixes
+                let totalRangePercentage = 0;
+                let validRanges = 0;
+                const values = Array.isArray(valuesRolled) ? valuesRolled : [valuesRolled];
+
+                for (let i = 0; i < tierRange.length; i++) {
+                    const range = tierRange[i];
+                    const value = values[i];
+                    if (Array.isArray(range) && range.length === 2 && value !== undefined) {
+                        const min = range[0];
+                        const max = range[1];
+                        const percentage = (value - min) / (max - min);
+                        totalRangePercentage += Math.max(0, Math.min(1, percentage));
+                        validRanges++;
+                    }
+                }
+                if (validRanges > 0) {
+                    rangePercentage = totalRangePercentage / validRanges;
+                }
+            } else {
+                // Handle simple suffixes - tierRange is now List<List<Double>>
+                if (Array.isArray(tierRange) && tierRange.length > 0) {
+                    const range = tierRange[0]; // Get first (and only) range for non-hybrid
+                    if (Array.isArray(range) && range.length === 2) {
+                        const min = range[0];
+                        const max = range[1];
+                        rangePercentage = (valuesRolled - min) / (max - min);
+                        rangePercentage = Math.max(0, Math.min(1, rangePercentage));
+                    }
+                }
+            }
+
+            const rangeContribution = stepValue * rangePercentage;
+            suffix.suffixRank = tierContribution + rangeContribution;
+        }
+
+        // Recalculate prefix rank based on the updated formula
+        function recalculatePrefixRank(prefix) {
+            const { tierLevel, totalAmountOfTierForThiPrefix, tierRange, valuesRolled, hasSubRange, hybrid, totalAmountOfPossibleTierForThiPrefix } = prefix;
+            const stepValue = 100.0 / totalAmountOfPossibleTierForThiPrefix;
+            const tierContribution = (tierLevel - 1)  * stepValue;
+            let totalRangePercentage = 0;
+            if (hasSubRange || hybrid) {
+                let validRanges = 0;
+                for (let i = 0; i < tierRange.length; i++) {
+                    const range = tierRange[i];
+                    const value = valuesRolled[i];
+                    if (Array.isArray(range) && range.length === 2 && value !== undefined) {
+                        const min = range[0];
+                        const max = range[1];
+                        const rangePercentage = (value - min) / (max - min);
+                        totalRangePercentage += Math.max(0, Math.min(1, rangePercentage));
+                        validRanges++;
+                    }
+                }
+                if (validRanges > 0) {
+                    totalRangePercentage /= validRanges;
+                }
+            } else {
+                const range = tierRange[0];
+                const value = valuesRolled[0];
+                if (Array.isArray(range) && range.length === 2 && value !== undefined) {
+                    totalRangePercentage = (value - range[0]) / (range[1] - range[0]);
+                    totalRangePercentage = Math.max(0, Math.min(1, totalRangePercentage));
+                }
+            }
+            const rangeContribution = stepValue * totalRangePercentage;
+            prefix.prefixRank = tierContribution + rangeContribution;
+        }
+
+        // Find the best prefix map based on OCR match values
+        function findBestPrefixMapIndex(prefixMaps) {
+            if (!prefixMaps || prefixMaps.length === 0) return 0;
+            let bestIndex = 0;
+            let bestScore = -1;
+            prefixMaps.forEach((map, index) => {
+                const score = Object.values(map).reduce(
+                    (sum, prefix) => sum + (prefix.ocrMatchValue || 0),
+                    0
+                );
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestIndex = index;
+                }
+            });
+            return bestIndex;
+        }
+
+        // Format rank as percentage with 1 decimal place
+        function formatRank(rank) {
+            return rank !== undefined ? `${rank.toFixed(1)}%` : 'N/A';
+        }
+
+        // Format tier range for display
+        function formatTierRange(range) {
+            if (!range) return '';
+            if (Array.isArray(range[0])) {
+                return range.map(subRange =>
+                    subRange.length === 1 ? `(${subRange[0]})` : `(${subRange[0]}-${subRange[1]})`
+                ).join(', ');
+            }
+            if (range.length === 1) {
+                return `(${range[0]})`;
+            }
+            return `(${range[0]}-${range[1]})`;
+        }
+
+        // Get CSS class for rarity display
+        function getRarityClass(quality) {
+            if (!quality) return 'rarity-common';
+            switch (quality.label) {
+                case 'Mythical': return 'rarity-mythical';
+                case 'Legendary': return 'rarity-legendary';
+                case 'Epic': return 'rarity-epic';
+                case 'Rare': return 'rarity-rare';
+                case 'Uncommon': return 'rarity-uncommon';
+                default: return 'rarity-common';
+            }
+        }
+
+        // Get direct color for rarity tier display
+        function getRarityTierColor(tier) {
+            if (!tier) return '#9D9D9D';
+            switch (tier) {
+                case 'SSS': return '#FFD700';
+                case 'SS': return '#E5C100';
+                case 'S': return '#FFA500';
+                case 'A': return '#FF4500';
+                case 'B': return '#A335EE';
+                case 'C': return '#0070DD';
+                case 'D': return '#1EFF00';
+                case 'E': return '#FFD966';
+                case 'F': return '#9D9D9D';
+                case 'FF': return '#666666';
+                case 'FFF': return '#990909';
+                default: return '#000000';
+            }
+        }
+
+        // Determine quality based on affixes rank
+        function getQualityFromRank(rank) {
+            if (rank >= 100) return { label: 'Mythical', color: '#FFD700' };
+            if (rank >= 96) return { label: 'Legendary', color: '#FF8000' };
+            if (rank >= 86) return { label: 'Epic', color: '#A335EE' };
+            if (rank >= 71) return { label: 'Rare', color: '#0070DD' };
+            if (rank >= 51) return { label: 'Uncommon', color: '#1EFF00' };
+            return { label: 'Common', color: '#9D9D9D' };
+        }
+
+        // Message overlay functions
+        function showMessage(message, type = 'info', autoCloseDelay = 0) {
+            const overlay = document.getElementById('messageOverlay');
+            const icon = document.getElementById('messageIcon');
+            const text = document.getElementById('messageText');
+            const progress = document.getElementById('messageProgress');
+            const closeButton = document.getElementById('messageCloseButton');
+
+            // Clean up any custom buttons from previous prompts
+            const buttonContainer = closeButton.parentElement;
+            const customButtons = buttonContainer.querySelectorAll('.message-button:not(#messageCloseButton)');
+            customButtons.forEach(btn => btn.remove());
+
+            text.innerHTML = message;
+            icon.className = 'message-icon';
+            progress.style.display = 'none';
+            closeButton.style.display = 'inline-block';
+            closeButton.textContent = 'Close'; // Reset button text
+
+            switch (type) {
+                case 'success':
+                    icon.textContent = '✔';
+                    icon.classList.add('icon-success');
+                    break;
+                case 'error':
+                    icon.textContent = '✖';
+                    icon.classList.add('icon-error');
+                    break;
+                case 'loading':
+                    icon.textContent = '⏳';
+                    icon.classList.add('icon-loading');
+                    progress.style.display = 'block';
+                    closeButton.style.display = 'none';
+                    break;
+                case 'info':
+                default:
+                    icon.textContent = 'ⓘ';
+                    icon.classList.add('icon-info');
+                    break;
+            }
+
+            overlay.classList.add('visible');
+
+            if (autoCloseDelay > 0) {
+                setTimeout(() => {
+                    hideMessage();
+                }, autoCloseDelay);
+            }
+        }
+
+        function hideMessage() {
+            const overlay = document.getElementById('messageOverlay');
+            overlay.classList.remove('visible');
+        }
+
+        // Add event listener for close button
+        document.addEventListener('DOMContentLoaded', () => {
+            const closeButton = document.getElementById('messageCloseButton');
+            closeButton.addEventListener('click', hideMessage);
+            setupRefreshButton();
+            window.chrome.webview.addEventListener('message', (event) => {
+                if (event.data && event.data.command === 'showMessage') {
+                    showMessage(
+                        event.data.message,
+                        event.data.type || 'info',
+                        event.data.autoCloseDelay || 0
+                    );
+                } else if (event.data && event.data.command === 'hideMessage') {
+                    hideMessage();
+                }// Handle affix data payload from C#
+                else if (parsedData && parsedData.command === 'affixData') {
+                    try {
+                        const itemClass = parsedData.itemClass || "";
+                        const raw = parsedData.data; // JSON string from C#
+                        const dataObj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+
+                        // Derive item type from the selected item's analysis ONLY
+                        const derivedItemType =
+                            (selectedItem && (
+                                selectedItem.attribute ||
+                                selectedItem.itemType ||
+                                selectedItem.type ||
+                                selectedItem.itemAttribute ||
+                                selectedItem.attr
+                            )) || null;
+
+                        let prefixes = {};
+                        let suffixes = {};
+
+                        // If there are type-specific blocks, pick the matching "attribute"
+                        if (derivedItemType && Array.isArray(dataObj.types)) {
+                            const match = dataObj.types.find(t => t && t.attribute === derivedItemType);
+                            if (match) {
+                                prefixes = match.prefixes || {};
+                                suffixes = match.suffixes || {};
+                            }
+                        }
+
+                        // Fallbacks for single-set files or if no type matched
+                        if (!Object.keys(prefixes).length && !Object.keys(suffixes).length) {
+                            if (dataObj.prefixes || dataObj.suffixes) {
+                                prefixes = dataObj.prefixes || {};
+                                suffixes = dataObj.suffixes || {};
+                            } else if (Array.isArray(dataObj.types) && dataObj.types.length > 0) {
+                                const t0 = dataObj.types[0];
+                                prefixes = (t0 && t0.prefixes) || {};
+                                suffixes = (t0 && t0.suffixes) || {};
+                            }
+                        }
+
+                        // Store and render
+                        window.currentAffixData = { itemClass, itemType: derivedItemType, prefixes, suffixes };
+                        renderPossibleAffixTables(prefixes, suffixes);
+                    } catch (err) {
+                        console.error("Failed to process affixData:", err);
+                    }
+                }
+
+
+            });
+            loadAvailableFiles();
+        });
+
+        // Set up accumulation toggle button
+        const accumulationToggle = document.getElementById('accumulation-toggle');
+        if (accumulationToggle) {
+            // Set initial state
+            accumulationToggle.classList.toggle('active', accumulationMode);
+
+            accumulationToggle.addEventListener('click', function () {
+                accumulationMode = !accumulationMode;
+                this.classList.toggle('active', accumulationMode);
+                this.title = accumulationMode ? 'Accumulation ON' : 'Accumulation OFF';
+
+                // Clear list when turning accumulation off
+                if (!accumulationMode) {
+                    itemsData = [];
+                    renderItemsList();
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const settingsButton = document.getElementById('settings-button');
+            if (settingsButton) {
+                settingsButton.addEventListener('click', function () {
+                    window.chrome.webview.postMessage("OpenSettings");
+                });
+            }
+        });
+
+
+        // Render the "All Possible" affix tables from objects:
+        // { "Affix Name": [ { tier, level, range, weight, affixChance }, ... ], ... }
+        function renderPossibleAffixTables(prefixesObj, suffixesObj) {
+            const prefixTbody = document.getElementById('possible-prefixes-tbody');
+            const suffixTbody = document.getElementById('possible-suffixes-tbody');
+
+            prefixTbody.innerHTML = '';
+            suffixTbody.innerHTML = '';
+
+            // Build quick lookups of the item's owned affixes -> exact tier level
+            const ownedPrefixMap = (() => {
+                const map = new Map();
+                const pm = selectedItem?.listOfPrefixExplainerMaps?.[selectedPrefixMapIndex] || {};
+                Object.entries(pm).forEach(([k, v]) => {
+                    if (v && typeof v.tierLevel !== 'undefined') map.set(k, Number(v.tierLevel));
+                });
+                return map;
+            })();
+
+            const ownedSuffixMap = (() => {
+                const map = new Map();
+                const sm = selectedItem?.suffixExplainerMap || {};
+                Object.entries(sm).forEach(([k, v]) => {
+                    if (v && typeof v.tierLevel !== 'undefined') map.set(k, Number(v.tierLevel));
+                });
+                return map;
+            })();
+
+            // tiers: array of { range, tier, level, weight, affixChance }
+            // highlightTier: number | undefined (the exact owned tier to highlight)
+            const buildTierTableHTML = (tiers, highlightTier, itemIlvl) => {
+                const ilvl = Number(itemIlvl);
+                const rows = (tiers || []).map(t => {
+                    const isHit = (highlightTier !== undefined) && (Number(t.tier) === Number(highlightTier));
+                    const exceedsIlvl = Number.isFinite(ilvl) && Number(t.level ?? -Infinity) > ilvl;
+
+                    const classes = [];
+                    if (isHit) classes.push('affix-highlight');
+                    if (exceedsIlvl) classes.push('tier-ilvl-locked');
+
+                    const trClass = classes.length ? ` class="${classes.join(' ')}"` : '';
+                    return `
+        <tr${trClass}>
+            <td style="width: 48%; ">${formatAffixRange(t.range)}</td>
+            <td style="width: 10%; text-align:center; ">${t.tier ?? ''}</td>
+            <td style="width: 10%; text-align:center; ">${t.level ?? ''}</td>
+            <td style="width: 15%; text-align:center; ">${t.weight ?? ''}</td>
+            <td style="width: 15%; text-align:center; ">${t.affixChance ?? ''}</td>
+        </tr>`;
+                }).join('');
+
+                return `
+            <table class="affix-table" style="width: 100%; ">
+                <tbody>${rows}</tbody>
+            </table>`;
+            };
+
+            const formatAffixRange = (range) => {
+                if (range == null) return '';
+
+                // Case 1: [[low, high], [low, high], ...]
+                if (Array.isArray(range) && Array.isArray(range[0])) {
+                    return range.map(p => {
+                        if (Array.isArray(p) && p.length === 2) {
+                            const [lo, hi] = p;
+                            return `${lo} – ${hi}`;
+                        }
+                        // If an inner element is a string like "15,26", normalize it too
+                        if (typeof p === 'string') {
+                            return p.replace(/(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/g, '$1–$2');
+                        }
+                        return '';
+                    }).join(' | ');
+                }
+
+                // Case 2: [low, high]
+                if (Array.isArray(range) && range.length === 2) {
+                    const [lo, hi] = range;
+                    return `${lo} – ${hi}`;
+                }
+
+                // Case 3: string like "15,26" (ensure dash, not comma); supports decimals as well
+                if (typeof range === 'string') {
+                    return range.replace(/(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/g, '$1–$2');
+                }
+
+                // Fallback
+                return String(range);
+            };
+
+            // Convert app tier (max = best) to game tier (1 = best) using this affix's tier count
+            function convertAppTierToGameTier(appTier, tiersArr) {
+                const app = Number(appTier);
+                if (!Number.isFinite(app)) return undefined;
+                const maxTier = Math.max(...(tiersArr || []).map(t => Number(t.tier) || 0));
+                if (!Number.isFinite(maxTier) || maxTier <= 0) return undefined;
+                // Example: appTier=5 (best) with maxTier=5 -> gameTier=1 (best)
+                return (maxTier - app + 1);
+            }
+
+
+            const renderSection = (obj, tbody) => {
+                const isPrefixSection = (tbody === prefixTbody);
+
+                // Sort by affix name length (short → long). Tie-break by name A→Z.
+                const entries = Object.entries(obj || {})
+                    .sort((a, b) => a[0].length - b[0].length || a[0].localeCompare(b[0]));
+
+                entries.forEach(([name, tiers]) => {
+                    const tiersArr = Array.isArray(tiers) ? tiers : [];
+                    const tiersCount = tiersArr.length;
+                    const maxLevel = tiersCount
+                        ? Math.max(...tiersArr.map(t => (Number.isFinite(Number(t.level)) ? Number(t.level) : -Infinity)))
+                        : '';
+                    const totalWeight = tiersCount ? tiersArr.reduce((s, t) => s + (t.weight || 0), 0) : '';
+                    // Sum the chance of all tiers for this affix (e.g., 9 * 2.3 = 20.7)
+                    const totalChance = tiersCount
+                        ? (tiersArr.reduce((s, t) => s + (parseFloat(t.affixChance) || 0), 0)).toFixed(2)
+                        : '';
+
+                    // Determine if the item owns this affix and which exact tier to highlight
+                    const ownedTier = isPrefixSection
+                        ? ownedPrefixMap.get(name)
+                        : ownedSuffixMap.get(name);
+
+                    const mainRow = document.createElement('tr');
+                    mainRow.className = 'affix-main-row' + (ownedTier !== undefined ? ' affix-highlight' : '');
+                    mainRow.style.cursor = 'pointer';
+                    mainRow.innerHTML = `
+                <td style="width: 50%;">${name}</td>
+                <td style="width: 10%; text-align:center;">${tiersCount}</td>
+                <td style="width: 10%; text-align:center;">${maxLevel}</td>
+                <td style="width: 15%; text-align:center;">${totalWeight}</td>
+                <td style="width: 15%; text-align:center;">${totalChance}</td>
+
+            `;
+
+                    const tierRow = document.createElement('tr');
+                    tierRow.className = 'affix-tier-row';
+                    const cell = document.createElement('td');
+                    cell.colSpan = 5;
+                    const gameTier = (ownedTier !== undefined)
+                        ? convertAppTierToGameTier(ownedTier, tiersArr)
+                        : undefined;
+                    cell.innerHTML = buildTierTableHTML(tiersArr, gameTier, selectedItem?.itemLevel);
+
+                    tierRow.appendChild(cell);
+
+                    mainRow.addEventListener('click', () => {
+                        tierRow.classList.toggle('expanded');
+                    });
+
+                    tbody.appendChild(mainRow);
+                    tbody.appendChild(tierRow);
+                });
+
+                return entries.length;
+            };
+
+            const prefixCount = renderSection(prefixesObj, prefixTbody);
+            const suffixCount = renderSection(suffixesObj, suffixTbody);
+        }
+
+        // Handle update prompts from C#
+        window.addEventListener('message', function (event) {
+            if (event.data && event.data.command === 'showUpdatePrompt') {
+                showUpdatePrompt(event.data.version, event.data.current);
+            }
+        });
+
+        function showUpdatePrompt(version, current) {
+            const overlay = document.getElementById('messageOverlay');
+            const icon = document.getElementById('messageIcon');
+            const text = document.getElementById('messageText');
+            const closeButton = document.getElementById('messageCloseButton');
+
+            icon.textContent = 'ⓘ';
+            icon.className = 'message-icon icon-info';
+            text.innerHTML = `New version ${version} available!<br>Update now for the best experience.`;
+
+            // Add Yes button
+            const yesButton = document.createElement('button');
+            yesButton.id = 'updateMessageButton';
+            yesButton.className = 'message-button';
+            yesButton.textContent = 'Download Now';
+            yesButton.style.marginRight = '8px';
+            yesButton.style.backgroundColor = '#C6A66C';
+            yesButton.onclick = function () {
+                hideMessage();
+                showMessage('Downloading update...', 'loading');
+                window.chrome.webview.postMessage('UpdateNow');
+            };
+
+            const buttonContainer = closeButton.parentElement;
+            buttonContainer.insertBefore(yesButton, closeButton);
+
+            overlay.classList.add('visible');
+        }
+
+    </script>
+
+    <!-- Message Overlay -->
+    <div id="messageOverlay" class="overlay">
+        <div class="message-box">
+            <div id="messageIcon" class="message-icon icon-info">ℹ</div>
+            <div id="messageText" class="message-text">Message text goes here</div>
+            <div id="messageProgress" class="message-progress" style="display: none;"></div>
+            <button id="messageCloseButton" class="message-button">Close</button>
+        </div>
+    </div>
+
+</body>
+</html>
