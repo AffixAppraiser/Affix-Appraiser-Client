@@ -5,7 +5,7 @@ Lightweight POE2 affix analyzer. Scan an item and see how well the affixes rolle
 ### ⏬ [Download the Latest Release](https://github.com/AffixAppraiser/Affix-Appraiser-Client/releases)
 
 
-### 🌐 [Visit the Website](https://affixappraiser.com) • 💬 [Join our Discord](https://discord.gg/tDVBcm8P)
+### 🌐 [Visit the Website](https://affixappraiser.com) • 💬 [Join our Discord](https://discord.com/invite/gKkUfF6gm4)
 
 ---
 
@@ -55,7 +55,7 @@ Once the token is added, you are ready to go!
 If you find issues or have suggestions, please report them.
 
 * GitHub Issues: [https://github.com/yourrepo/issues](https://github.com/AffixAppraiser/Affix-Appraiser-Client/issues)
-* Discord: [https://discord.com/yourdiscord](https://discord.com/invite/gKkUfF6gm4)
+* Discord: [Affix Appraiser discord server](https://discord.com/invite/gKkUfF6gm4)
 * Email: [affixappraiser@gmail.com](mailto:affixappraiser@gmail.com)
 
 ---
