@@ -55,7 +55,7 @@ Once the token is added, you are ready to go!
 If you find issues or have suggestions, please report them.
 
 * GitHub Issues: [https://github.com/yourrepo/issues](https://github.com/AffixAppraiser/Affix-Appraiser-Client/issues)
-* Discord: [https://discord.com/yourdiscord](https://discord.gg/tDVBcm8P)
+* Discord: [https://discord.com/yourdiscord](https://discord.com/invite/gKkUfF6gm4)
 * Email: [affixappraiser@gmail.com](mailto:affixappraiser@gmail.com)
 
 ---
